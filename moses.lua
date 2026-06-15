@@ -49,33 +49,26 @@ local function extract(list,comp,transform,...) -- extracts value from a list
   return _ans
 end
 
-local function partgen(t, n, f, pad) -- generates array partitions
-  for i = 0, #t, n do
-    local s = M.slice(t, i+1, i+n)
-    if #s>0 then 
-			while (#s < n and pad) do s[#s+1] = pad end			
-			f(s)
-		end
-  end
-end
-
-local function partgen2(t, n, f, pad) -- generates overlapping array partitions
-  for i = 0, #t, n-1 do
-    local s = M.slice(t, i+1, i+n)
-    if #s>0 and i+1<#t then 
-			while (#s < n and pad) do s[#s+1] = pad end
-			f(s)
-		end
-  end
-end
-
-local function partgen3(t, n, f, pad) -- generates sliding array partitions
-  for i = 0, #t, 1 do
-    local s = M.slice(t, i+1, i+n)
-    if #s>0 and i+n<=#t then 
-			while (#s < n and pad) do s[#s+1] = pad end
-			f(s)
-		end
+-- Unified array chunking iterator.
+-- All partition-style iterators (partition, overlapping, aperture, pairwise)
+-- differ only in two parameters:
+--   step       : how far the window advances each iteration
+--                  partition  = n      (non-overlapping blocks)
+--                  overlapping = n - 1 (overlapping blocks sharing one element)
+--                  aperture   = 1      (sliding window, every position)
+--   allow_partial : whether to yield a tail window shorter than n
+--                  partition / overlapping = true  (optionally padded)
+--                  aperture               = false (drop incomplete tail)
+local function _chunker(t, n, step, f, pad, allow_partial)
+  for i = 0, #t, step do
+    local s = M.slice(t, i + 1, i + n)
+    if #s == 0 then break end
+    if #s == n or allow_partial then
+      if pad ~= nil then
+        while #s < n do s[#s + 1] = pad end
+      end
+      f(s)
+    end
   end
 end
 
@@ -1628,7 +1621,7 @@ end
 function M.partition(array, n, pad)
 	if n<=0 then return end
   return wrap(function()
-    partgen(array, n or 1, yield, pad)
+    _chunker(array, n or 1, n or 1, yield, pad, true)
   end)
 end
 
@@ -1645,7 +1638,7 @@ end
 function M.overlapping(array, n, pad)
 	if n<=1 then return end
   return wrap(function()
-    partgen2(array, n or 2, yield, pad)
+    _chunker(array, n or 2, (n or 2) - 1, yield, pad, true)
   end)
 end
 
@@ -1661,7 +1654,7 @@ end
 function M.aperture(array, n)
 	if n<=1 then return end
   return wrap(function()
-    partgen3(array, n or 2, yield)
+    _chunker(array, n or 2, 1, yield, nil, false)
   end)
 end
 
