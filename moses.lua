@@ -49,33 +49,24 @@ local function extract(list,comp,transform,...) -- extracts value from a list
   return _ans
 end
 
-local function partgen(t, n, f, pad) -- generates array partitions
-  for i = 0, #t, n do
+-- Unified array partition generator shared by partition/overlapping/aperture.
+-- It walks window start offsets `i = 0, step, 2*step, ...` up to `last`
+-- (inclusive) and yields a window of up to `n` elements for each.
+-- The three public flavours differ *only* in the arguments they pass:
+--   * step : distance between two successive window starts
+--            (n => no overlap, n-1 => overlap by one, 1 => slide by one).
+--   * last : highest start offset to visit; start offsets beyond it are not
+--            produced. This single bound is what trims the tail, so each
+--            flavour decides here which incomplete trailing windows survive.
+--   * pad  : when truthy, a short trailing window is grown up to `n` elements
+--            with this value; nil/false disables padding entirely.
+local function partgen(t, n, step, last, pad, f)
+  for i = 0, last, step do
     local s = M.slice(t, i+1, i+n)
-    if #s>0 then 
-			while (#s < n and pad) do s[#s+1] = pad end			
-			f(s)
-		end
-  end
-end
-
-local function partgen2(t, n, f, pad) -- generates overlapping array partitions
-  for i = 0, #t, n-1 do
-    local s = M.slice(t, i+1, i+n)
-    if #s>0 and i+1<#t then 
-			while (#s < n and pad) do s[#s+1] = pad end
-			f(s)
-		end
-  end
-end
-
-local function partgen3(t, n, f, pad) -- generates sliding array partitions
-  for i = 0, #t, 1 do
-    local s = M.slice(t, i+1, i+n)
-    if #s>0 and i+n<=#t then 
-			while (#s < n and pad) do s[#s+1] = pad end
-			f(s)
-		end
+    if #s > 0 then
+      while #s < n and pad do s[#s+1] = pad end
+      f(s)
+    end
   end
 end
 
@@ -1628,7 +1619,8 @@ end
 function M.partition(array, n, pad)
 	if n<=0 then return end
   return wrap(function()
-    partgen(array, n or 1, yield, pad)
+    local size = n or 1
+    partgen(array, size, size, #array - 1, pad, yield)     -- step size, keep short tail
   end)
 end
 
@@ -1645,7 +1637,8 @@ end
 function M.overlapping(array, n, pad)
 	if n<=1 then return end
   return wrap(function()
-    partgen2(array, n or 2, yield, pad)
+    local size = n or 2
+    partgen(array, size, size - 1, #array - 2, pad, yield)  -- step size-1, overlap by one
   end)
 end
 
@@ -1661,7 +1654,8 @@ end
 function M.aperture(array, n)
 	if n<=1 then return end
   return wrap(function()
-    partgen3(array, n or 2, yield)
+    local size = n or 2
+    partgen(array, size, 1, #array - size, nil, yield)      -- step 1, full windows only
   end)
 end
 

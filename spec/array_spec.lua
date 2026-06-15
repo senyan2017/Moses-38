@@ -816,8 +816,80 @@ describe('Array functions specs', function()
         assert.is_true(M.isEqual(p, pw[i]))
       end
     end)
-    
-  end)  
+
+  end)
+
+  describe('partition family - refactor regressions', function()
+
+    -- Collect every window an iterator yields into one array of arrays so a
+    -- single deep-equality assertion can pin the whole sequence (length
+    -- included). These lock the tail/pad/step rules the shared generator now
+    -- encodes, guarding against the classic "only half the branches fixed" bug.
+    local function collect(iter)
+      local r = {}
+      for p in iter do r[#r+1] = p end
+      return r
+    end
+
+    it('partition: exact multiples leave no empty or trailing window', function()
+      assert.is_true(M.isEqual(collect(M.partition(M.range(1,6), 2)),
+        {{1,2},{3,4},{5,6}}))
+    end)
+
+    it('partition: pad only grows the short tail, never a full window', function()
+      assert.is_true(M.isEqual(collect(M.partition(M.range(1,6), 3, 0)),
+        {{1,2,3},{4,5,6}}))
+      assert.is_true(M.isEqual(collect(M.partition(M.range(1,7), 3, 0)),
+        {{1,2,3},{4,5,6},{7,0,0}}))
+    end)
+
+    it('partition: a window wider than the array yields one (optionally padded) window', function()
+      assert.is_true(M.isEqual(collect(M.partition(M.range(1,3), 5)),
+        {{1,2,3}}))
+      assert.is_true(M.isEqual(collect(M.partition(M.range(1,3), 5, 0)),
+        {{1,2,3,0,0}}))
+    end)
+
+    it('partition: a non-positive size returns no iterator', function()
+      assert.is_nil(M.partition({1,2,3}, 0))
+    end)
+
+    it('overlapping: drops the trailing lone element that carries no overlap', function()
+      assert.is_true(M.isEqual(collect(M.overlapping(M.range(1,5), 2)),
+        {{1,2},{2,3},{3,4},{4,5}}))
+    end)
+
+    it('overlapping: pads a genuine short tail while keeping the lone-tail rule', function()
+      assert.is_true(M.isEqual(collect(M.overlapping(M.range(1,4), 3, 0)),
+        {{1,2,3},{3,4,0}}))
+    end)
+
+    it('overlapping: a size of one or less returns no iterator', function()
+      assert.is_nil(M.overlapping({1,2,3}, 1))
+    end)
+
+    it('aperture: yields nothing when the window exceeds the array', function()
+      assert.is_true(M.isEqual(collect(M.aperture(M.range(1,3), 5)), {}))
+    end)
+
+    it('aperture: only ever emits full-length windows (never pads)', function()
+      assert.is_true(M.isEqual(collect(M.aperture(M.range(1,5), 3)),
+        {{1,2,3},{2,3,4},{3,4,5}}))
+    end)
+
+    it('aperture: a size of one or less returns no iterator', function()
+      assert.is_nil(M.aperture({1,2,3}, 1))
+    end)
+
+    it('pairwise: equals aperture with size 2 and yields #array-1 windows', function()
+      local array = M.range(1,4)
+      assert.is_true(M.isEqual(collect(M.pairwise(array)),
+        {{1,2},{2,3},{3,4}}))
+      assert.is_true(M.isEqual(collect(M.pairwise(array)),
+        collect(M.aperture(array, 2))))
+    end)
+
+  end)
  
   describe('permutation',function()  
   
