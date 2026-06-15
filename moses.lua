@@ -93,6 +93,20 @@ local function signum(a) return a>=0 and 1 or -1 end
 -- Internal counter for unique ids generation
 local unique_id_counter = -1
 
+-- Internal helper: normalizes a path argument into an array of keys.
+-- Accepts either a table of keys ({'a','b','c'}) or a dot-separated string ('a.b.c').
+-- Numeric string segments are converted to numbers for array indexing.
+local function _parsePath(p)
+  if type(p) == 'table' then return p end
+  if type(p) ~= 'string' then return {p} end
+  local keys = {}
+  for seg in p:gmatch('[^%.]+') do
+    local num = tonumber(seg)
+    keys[#keys + 1] = num or seg
+  end
+  return keys
+end
+
 --- Operator functions
 -- @section Operator functions
 
@@ -2520,19 +2534,96 @@ function M.values(obj)
   return values
 end
 
---- Returns the value at a given path in an object. 
--- Path is given as a vararg list of keys.
+--- Returns the value at a given path in an object.
+-- Path can be given as a vararg list of keys, a table of keys, or a dot-separated string.
+-- Returns nil safely if any intermediate value is not a table.
 -- @name path
 -- @param obj an object
--- @param ... a vararg list of keys
+-- @param ... a vararg list of keys, a table of keys, or a dot-separated string
 -- @return a value or nil
+-- @see hasPath
+-- @see setPath
 function M.path(obj, ...)
-  local value, path = obj, {...}
-  for i, p in ipairs(path) do
-    if (value[p] == nil) then return end
+  local args = {...}
+  local keys
+  if type(args[1]) == 'table' then
+    keys = args[1]
+  elseif type(args[1]) == 'string' and #args == 1 then
+    keys = _parsePath(args[1])
+  else
+    keys = args
+  end
+  local value = obj
+  for _, p in ipairs(keys) do
+    if type(value) ~= 'table' then return nil end
+    if value[p] == nil then return nil end
     value = value[p]
   end
   return value
+end
+
+--- Checks if a given path exists in an object.
+-- Path can be given as a vararg list of keys, a table of keys, or a dot-separated string.
+-- Returns true only if every key along the path is present (including keys whose value is nil is not considered present).
+-- @name hasPath
+-- @param obj an object
+-- @param ... a vararg list of keys, a table of keys, or a dot-separated string
+-- @return `true` or `false`
+-- @see path
+function M.hasPath(obj, ...)
+  local args = {...}
+  local keys
+  if type(args[1]) == 'table' then
+    keys = args[1]
+  elseif type(args[1]) == 'string' and #args == 1 then
+    keys = _parsePath(args[1])
+  else
+    keys = args
+  end
+  local value = obj
+  for _, p in ipairs(keys) do
+    if type(value) ~= 'table' then return false end
+    if value[p] == nil then return false end
+    value = value[p]
+  end
+  return true
+end
+
+--- Returns a deep clone of an object with the value at a given path set.
+-- Intermediate tables are created as needed. If a non-table value is encountered
+-- along the path, the original object is returned unchanged.
+-- Path can be given as a table of keys, a dot-separated string, or varargs (value is last).
+-- @name setPath
+-- @param obj an object
+-- @param path a table of keys, a dot-separated string, or the first key in a varargs list
+-- @param value the value to set (second arg when path is a table or string; last vararg otherwise)
+-- @return a deep clone of the object with the value set
+-- @see path
+function M.setPath(obj, path, value, ...)
+  local keys
+  if type(path) == 'table' then
+    keys = path
+  elseif type(path) == 'string' and select('#', value, ...) == 1 then
+    keys = _parsePath(path)
+  else
+    -- varargs form: setPath(obj, k1, k2, ..., kN, val)
+    local args = {path, value, ...}
+    value = args[#args]
+    args[#args] = nil
+    keys = args
+  end
+  if #keys == 0 then return M.clone(obj) end
+  local result = M.clone(obj)
+  local current = result
+  for i = 1, #keys - 1 do
+    local k = keys[i]
+    if type(current[k]) ~= 'table' then
+      current[k] = {}
+    end
+    current = current[k]
+  end
+  current[keys[#keys]] = value
+  return result
 end
 
 --- Spreads object under property path onto provided object. 
@@ -3040,6 +3131,9 @@ do
   M.defaults      = M.template
   M.compare       = M.isEqual
   M.matches       = M.isEqual
+  M.deepGet       = M.path
+  M.deepHas       = M.hasPath
+  M.deepSet       = M.setPath
 
 end
 

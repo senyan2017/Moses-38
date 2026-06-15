@@ -750,7 +750,42 @@ describe('Table functions specs', function()
       assert.is_false(M.sameKeys({1,2,3},{4,5,6,7}))
       assert.is_false(M.sameKeys({x = 1, y = 2},{x = 4,y = -1,z = 0}))
     end)
-    
-  end) 
-   
+
+  end)
+
+  describe('deep path access (integration)', function()
+
+    it('path reads nested values with dot-notation', function()
+      local config = {db = {host = 'localhost', port = 5432}}
+      assert.equal(M.path(config, 'db.host'), 'localhost')
+      assert.equal(M.path(config, 'db.port'), 5432)
+    end)
+
+    it('hasPath checks nested existence', function()
+      local config = {db = {host = 'localhost'}}
+      assert.is_true(M.hasPath(config, 'db.host'))
+      assert.is_false(M.hasPath(config, 'db.password'))
+    end)
+
+    it('setPath writes nested values immutably', function()
+      local config = {db = {host = 'localhost', port = 5432}}
+      local updated = M.setPath(config, 'db.port', 3306)
+      assert.equal(updated.db.port, 3306)
+      assert.equal(config.db.port, 5432)
+    end)
+
+    it('setPath creates intermediate nodes', function()
+      local config = {}
+      local updated = M.setPath(config, {'db', 'credentials', 'user'}, 'admin')
+      assert.equal(updated.db.credentials.user, 'admin')
+    end)
+
+    it('path handles array indices in nested data', function()
+      local data = {items = {{id = 1}, {id = 2}, {id = 3}}}
+      assert.equal(M.path(data, 'items', 2, 'id'), 2)
+      assert.equal(M.path(data, {'items', 3, 'id'}), 3)
+    end)
+
+  end)
+
 end)

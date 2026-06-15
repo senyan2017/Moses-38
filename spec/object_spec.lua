@@ -24,7 +24,7 @@ describe('Object functions specs', function()
   end)
   
   describe('path', function()
-  
+
     it('return the value at a given path in object',function()
       local entity = {
         pos = {x = 1},
@@ -40,7 +40,149 @@ describe('Object functions specs', function()
       assert.equal(M.path(entity, 'boost'), false)
       assert.is_nil(M.path(entity, 'x'))
     end)
-   
+
+    it('supports dot-notation strings', function()
+      local entity = {
+        pos = {x = 1},
+        engine = {left = {status = 'active'}}
+      }
+      assert.equal(M.path(entity, 'pos.x'), 1)
+      assert.equal(M.path(entity, 'engine.left.status'), 'active')
+    end)
+
+    it('supports table path argument', function()
+      local entity = {pos = {x = 1}}
+      assert.equal(M.path(entity, {'pos', 'x'}), 1)
+    end)
+
+    it('supports numeric indices for array access', function()
+      local obj = {users = {{name = 'Alice'}, {name = 'Bob'}}}
+      assert.equal(M.path(obj, 'users', 1, 'name'), 'Alice')
+      assert.equal(M.path(obj, 'users', 2, 'name'), 'Bob')
+      assert.equal(M.path(obj, {'users', 2, 'name'}), 'Bob')
+    end)
+
+    it('handles non-table intermediate values gracefully', function()
+      local obj = {a = 1}
+      assert.is_nil(M.path(obj, 'a', 'b'))
+      assert.is_nil(M.path(obj, 'a', 'b', 'c'))
+    end)
+
+    it('returns nil for missing paths', function()
+      local obj = {a = {b = 1}}
+      assert.is_nil(M.path(obj, 'x'))
+      assert.is_nil(M.path(obj, 'a', 'c'))
+      assert.is_nil(M.path(obj, 'a', 'b', 'c', 'd'))
+    end)
+
+  end)
+
+  describe('hasPath', function()
+
+    it('returns true for existing paths', function()
+      local obj = {a = {b = {c = 1}}}
+      assert.is_true(M.hasPath(obj, 'a'))
+      assert.is_true(M.hasPath(obj, 'a', 'b'))
+      assert.is_true(M.hasPath(obj, 'a', 'b', 'c'))
+    end)
+
+    it('returns false for missing paths', function()
+      local obj = {a = {b = 1}}
+      assert.is_false(M.hasPath(obj, 'x'))
+      assert.is_false(M.hasPath(obj, 'a', 'c'))
+      assert.is_false(M.hasPath(obj, 'a', 'b', 'c'))
+    end)
+
+    it('returns true for paths with falsy values', function()
+      local obj = {a = {b = false, c = 0}}
+      assert.is_true(M.hasPath(obj, 'a', 'b'))
+      assert.is_true(M.hasPath(obj, 'a', 'c'))
+    end)
+
+    it('supports dot-notation strings', function()
+      local obj = {a = {b = {c = 1}}}
+      assert.is_true(M.hasPath(obj, 'a.b.c'))
+      assert.is_false(M.hasPath(obj, 'a.b.d'))
+      assert.is_false(M.hasPath(obj, 'x.y'))
+    end)
+
+    it('supports table path argument', function()
+      local obj = {a = {b = 1}}
+      assert.is_true(M.hasPath(obj, {'a', 'b'}))
+      assert.is_false(M.hasPath(obj, {'a', 'c'}))
+    end)
+
+    it('handles non-table intermediate values', function()
+      local obj = {a = 1}
+      assert.is_false(M.hasPath(obj, 'a', 'b'))
+      assert.is_false(M.hasPath(obj, 'a', 'b', 'c'))
+    end)
+
+    it('supports numeric indices for array access', function()
+      local obj = {users = {{name = 'Alice'}}}
+      assert.is_true(M.hasPath(obj, 'users', 1, 'name'))
+      assert.is_false(M.hasPath(obj, 'users', 2, 'name'))
+    end)
+
+  end)
+
+  describe('setPath', function()
+
+    it('sets a value at an existing path', function()
+      local obj = {a = {b = {c = 1}}}
+      local result = M.setPath(obj, {'a', 'b', 'c'}, 42)
+      assert.equal(result.a.b.c, 42)
+      assert.equal(obj.a.b.c, 1)
+    end)
+
+    it('creates intermediate tables as needed', function()
+      local obj = {}
+      local result = M.setPath(obj, {'a', 'b', 'c'}, 1)
+      assert.equal(result.a.b.c, 1)
+      assert.is_nil(obj.a)
+    end)
+
+    it('supports dot-notation strings', function()
+      local obj = {a = {b = 1}}
+      local result = M.setPath(obj, 'a.b', 42)
+      assert.equal(result.a.b, 42)
+      assert.equal(obj.a.b, 1)
+    end)
+
+    it('supports varargs form', function()
+      local obj = {a = {b = 1}}
+      local result = M.setPath(obj, 'a', 'b', 42)
+      assert.equal(result.a.b, 42)
+    end)
+
+    it('supports numeric indices for array access', function()
+      local obj = {users = {{name = 'Alice'}}}
+      local result = M.setPath(obj, {'users', 1, 'name'}, 'Bob')
+      assert.equal(result.users[1].name, 'Bob')
+      assert.equal(obj.users[1].name, 'Alice')
+    end)
+
+    it('does not mutate the original object', function()
+      local obj = {a = {b = {c = 1}}}
+      local result = M.setPath(obj, {'a', 'b', 'c'}, 42)
+      assert.equal(obj.a.b.c, 1)
+      assert.equal(result.a.b.c, 42)
+    end)
+
+    it('handles non-table intermediate values by overwriting', function()
+      local obj = {a = 1}
+      local result = M.setPath(obj, {'a', 'b'}, 2)
+      assert.equal(result.a.b, 2)
+      assert.equal(obj.a, 1)
+    end)
+
+    it('handles overwriting existing table values', function()
+      local obj = {a = {b = {c = 1, d = 2}}}
+      local result = M.setPath(obj, {'a', 'b', 'c'}, 99)
+      assert.equal(result.a.b.c, 99)
+      assert.equal(result.a.b.d, 2)
+    end)
+
   end)   
 	
   describe('spreadPath', function()

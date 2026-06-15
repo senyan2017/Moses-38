@@ -2277,8 +2277,9 @@ M.values({x = 0, y = 1}) -- => "{1,0}"
 ````
 
 ### path (obj, ...)
+*Aliases: `deepGet`*.
 
-Returns the value at a given path in an object.
+Returns the value at a given path in an object. Path can be given as a vararg list of keys, a table of keys, or a dot-separated string. Returns nil safely if any intermediate value is not a table.
 
 ```lua
 local entity = {
@@ -2291,10 +2292,70 @@ local entity = {
 }
 
 M.path(entity,'pos','x') -- => 1
-M.path(entity,'pos','y') -- => 2
 M.path(entity,'engine','left','status') -- => 'active'
-M.path(entity,'engine','right','damage') -- => 10
 M.path(entity,'boost') -- => false
+
+-- Dot-notation
+M.path(entity, 'engine.right.damage') -- => 10
+
+-- Table path
+M.path(entity, {'pos', 'y'}) -- => 2
+
+-- Safe with missing or non-table paths
+M.path(entity, 'x') -- => nil
+M.path(entity, 'boost', 'something') -- => nil (boost is not a table)
+
+-- Numeric indices for arrays
+local data = {users = {{name = 'Alice'}, {name = 'Bob'}}}
+M.path(data, 'users', 1, 'name') -- => 'Alice'
+````
+
+### hasPath (obj, ...)
+*Aliases: `deepHas`*.
+
+Checks if a given path exists in a nested object. Returns true only if every key along the path resolves to a non-nil value.
+
+```lua
+local config = {
+  db = {host = 'localhost', port = 5432},
+  cache = {enabled = false}
+}
+
+M.hasPath(config, 'db', 'host') -- => true
+M.hasPath(config, 'db.port') -- => true
+M.hasPath(config, {'cache', 'enabled'}) -- => true
+M.hasPath(config, 'db', 'password') -- => false
+M.hasPath(config, 'redis') -- => false
+
+-- Non-table intermediates return false
+M.hasPath(config, 'db', 'host', 'name') -- => false
+````
+
+### setPath (obj, path, value)
+*Aliases: `deepSet`*.
+
+Returns a deep clone of the object with the value at the given path set to a new value. Intermediate tables are created as needed. The original object is never mutated.
+
+```lua
+local config = {db = {host = 'localhost', port = 5432}}
+
+-- Set a nested value (original unchanged)
+local updated = M.setPath(config, {'db', 'port'}, 3306)
+-- updated => {db = {host = 'localhost', port = 3306}}
+-- config.db.port is still 5432
+
+-- Dot-notation path
+local updated2 = M.setPath(config, 'db.host', '10.0.0.1')
+-- updated2 => {db = {host = '10.0.0.1', port = 5432}}
+
+-- Creates intermediate tables automatically
+local empty = {}
+local result = M.setPath(empty, {'a', 'b', 'c'}, 42)
+-- result => {a = {b = {c = 42}}}
+
+-- Varargs form (value is the last argument)
+local result2 = M.setPath(config, 'db', 'port', 9999)
+-- result2 => {db = {host = 'localhost', port = 9999}}
 ````
 
 ### spreadPath (obj, ...)
