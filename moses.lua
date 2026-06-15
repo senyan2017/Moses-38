@@ -72,11 +72,30 @@ end
 local function partgen3(t, n, f, pad) -- generates sliding array partitions
   for i = 0, #t, 1 do
     local s = M.slice(t, i+1, i+n)
-    if #s>0 and i+n<=#t then 
+    if #s>0 and i+n<=#t then
 			while (#s < n and pad) do s[#s+1] = pad end
 			f(s)
 		end
   end
+end
+
+local function partitionSize(n, default, min) -- normalizes a partition size
+  -- `n` defaults to `default` when omitted (nil); any size below `min`
+  -- (this catches 0, negatives and non-numbers) is reported as invalid.
+  if n == nil then n = default end
+  if type(n) ~= 'number' or n < min then return nil end
+  return n
+end
+
+local function partitionIterator(gen, array, n, default, min, pad)
+  -- Shared driver for the partition/overlapping/aperture iterators. It defaults
+  -- and validates `n` once, so an omitted size uses `default` and any invalid
+  -- size yields an empty (but still callable) iterator instead of erroring.
+  n = partitionSize(n, default, min)
+  if not n then return wrap(function() end) end
+  return wrap(function()
+    gen(array, n, yield, pad)
+  end)
 end
 
 local function permgen(t, n, f) -- taken from PiL: http://www.lua.org/pil/9.3.html
@@ -1626,10 +1645,7 @@ end
 -- @see overlapping
 -- @see aperture
 function M.partition(array, n, pad)
-	if n<=0 then return end
-  return wrap(function()
-    partgen(array, n or 1, yield, pad)
-  end)
+  return partitionIterator(partgen, array, n, 1, 1, pad)
 end
 
 --- Iterator returning overlapping partitions of an array. 
@@ -1643,10 +1659,7 @@ end
 -- @see partition
 -- @see aperture
 function M.overlapping(array, n, pad)
-	if n<=1 then return end
-  return wrap(function()
-    partgen2(array, n or 2, yield, pad)
-  end)
+  return partitionIterator(partgen2, array, n, 2, 2, pad)
 end
 
 --- Iterator returning sliding partitions of an array.
@@ -1659,10 +1672,7 @@ end
 -- @see overlapping
 -- @see pairwise
 function M.aperture(array, n)
-	if n<=1 then return end
-  return wrap(function()
-    partgen3(array, n or 2, yield)
-  end)
+  return partitionIterator(partgen3, array, n, 2, 2)
 end
 
 --- Iterator returning sliding pairs of an array.

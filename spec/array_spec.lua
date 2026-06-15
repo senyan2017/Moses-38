@@ -1,6 +1,13 @@
 require 'luacov'
 local M = require 'moses'
 
+-- Drains an iterator into a plain array of its yielded values.
+local function collect(iter)
+  local out = {}
+  for p in iter do out[#out+1] = p end
+  return out
+end
+
 describe('Array functions specs', function()
 
   describe('sample', function()
@@ -721,7 +728,33 @@ describe('Array functions specs', function()
       for p in M.partition(array,4,0) do
         i = i + 1
         assert.is_true(M.isEqual(p, split4[i]))
-      end     
+      end
+    end)
+
+    it('defaults n to 1 when omitted', function()
+      assert.is_true(M.isEqual(collect(M.partition(M.range(1,4))), {{1},{2},{3},{4}}))
+    end)
+
+    it('returns an empty iterator for non-positive or non-number n', function()
+      for _, bad in ipairs({0, -1, -3, 'x'}) do
+        assert.is_true(#collect(M.partition(M.range(1,5), bad)) == 0)
+      end
+    end)
+
+    it('handles an empty array', function()
+      assert.is_true(#collect(M.partition({}, 3)) == 0)
+      assert.is_true(#collect(M.partition({})) == 0)
+    end)
+
+    it('handles a single-element array', function()
+      assert.is_true(M.isEqual(collect(M.partition({1})), {{1}}))
+      assert.is_true(M.isEqual(collect(M.partition({1}, 3)), {{1}}))
+      assert.is_true(M.isEqual(collect(M.partition({1}, 3, 0)), {{1,0,0}}))
+    end)
+
+    it('pads only the final partition when it is too short', function()
+      assert.is_true(M.isEqual(collect(M.partition({1,2,3}, 2, 0)), {{1,2},{3,0}}))
+      assert.is_true(M.isEqual(collect(M.partition(M.range(1,4), 2, 0)), {{1,2},{3,4}}))
     end)
 		
   end)
@@ -819,6 +852,46 @@ describe('Array functions specs', function()
     
   end)  
  
+  describe('partition iterators boundary handling', function()
+
+    it('overlapping defaults n to 2 when omitted', function()
+      assert.is_true(M.isEqual(collect(M.overlapping(M.range(1,5))), {{1,2},{2,3},{3,4},{4,5}}))
+    end)
+
+    it('overlapping returns an empty iterator for n < 2 or non-number n', function()
+      for _, bad in ipairs({1, 0, -1, 'x'}) do
+        assert.is_true(#collect(M.overlapping(M.range(1,5), bad)) == 0)
+      end
+    end)
+
+    it('aperture defaults n to 2 when omitted', function()
+      assert.is_true(M.isEqual(collect(M.aperture(M.range(1,5))), {{1,2},{2,3},{3,4},{4,5}}))
+    end)
+
+    it('aperture returns an empty iterator for n < 2 or non-number n', function()
+      for _, bad in ipairs({1, 0, -1, 'x'}) do
+        assert.is_true(#collect(M.aperture(M.range(1,5), bad)) == 0)
+      end
+    end)
+
+    it('pairwise works for normal, two-element, single-element and empty arrays', function()
+      assert.is_true(M.isEqual(collect(M.pairwise(M.range(1,5))), {{1,2},{2,3},{3,4},{4,5}}))
+      assert.is_true(M.isEqual(collect(M.pairwise({1,2})), {{1,2}}))
+      assert.is_true(#collect(M.pairwise({1})) == 0)
+      assert.is_true(#collect(M.pairwise({})) == 0)
+    end)
+
+    it('overlapping and aperture handle empty and single-element arrays', function()
+      assert.is_true(#collect(M.overlapping({}, 2)) == 0)
+      assert.is_true(#collect(M.overlapping({})) == 0)
+      assert.is_true(#collect(M.overlapping({1}, 2)) == 0)
+      assert.is_true(#collect(M.aperture({}, 2)) == 0)
+      assert.is_true(#collect(M.aperture({})) == 0)
+      assert.is_true(#collect(M.aperture({1}, 2)) == 0)
+    end)
+
+  end)
+
   describe('permutation',function()  
   
     it('iterates on permutations of a given array', function()
