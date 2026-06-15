@@ -90,6 +90,25 @@ end
 
 local function signum(a) return a>=0 and 1 or -1 end
 
+local function makePath(...) -- normalizes a property path into an array-list of keys
+  local args = {...}
+  if #args == 1 then
+    local p = args[1]
+    if type(p) == 'table' then -- already an array-list of keys
+      local keys = {}
+      for i = 1, #p do keys[i] = p[i] end
+      return keys
+    elseif type(p) == 'string' then -- a dot-separated string path
+      local keys = {}
+      for seg in p:gmatch('[^%.]+') do
+        keys[#keys+1] = seg:match('^%d+$') and tonumber(seg) or seg
+      end
+      return keys
+    end
+  end
+  return args -- a vararg list of keys
+end
+
 -- Internal counter for unique ids generation
 local unique_id_counter = -1
 
@@ -2520,12 +2539,15 @@ function M.values(obj)
   return values
 end
 
---- Returns the value at a given path in an object. 
+--- Returns the value at a given path in an object.
 -- Path is given as a vararg list of keys.
 -- @name path
 -- @param obj an object
 -- @param ... a vararg list of keys
 -- @return a value or nil
+-- @see getPath
+-- @see hasPath
+-- @see setPath
 function M.path(obj, ...)
   local value, path = obj, {...}
   for i, p in ipairs(path) do
@@ -2533,6 +2555,82 @@ function M.path(obj, ...)
     value = value[p]
   end
   return value
+end
+
+--- Returns the value located at a given path in a nested object. The path can be supplied
+-- as a vararg list of keys, as a single array-list of keys, or as a single dot-separated
+-- string (e.g `'a.b.c'`). When given as a string, pure-integer segments are treated as
+-- numeric (array) indices, so `'list.1.id'` reads `obj.list[1].id`. It safely returns `nil`
+-- as soon as a key is missing or whenever an intermediate value is not a table, and never
+-- raises an error. It is a more flexible sibling of @{path}.
+-- @name getPath
+-- @param obj an object
+-- @param ... a path, given as a vararg list of keys, a single array of keys, or a dot-separated string
+-- @return the value found at the given path, or `nil`
+-- @see path
+-- @see hasPath
+-- @see setPath
+-- @see property
+function M.getPath(obj, ...)
+  local keys = makePath(...)
+  local node = obj
+  for i = 1, #keys do
+    if type(node) ~= 'table' then return nil end
+    node = node[keys[i]]
+    if node == nil then return nil end
+  end
+  return node
+end
+
+--- Checks whether a given path exists in a nested object. It accepts the same path
+-- notations as @{getPath}. It returns `false` as soon as a key along the path is missing
+-- or whenever an intermediate value is not a table. It is the nested counterpart of @{has}.
+-- @name hasPath
+-- @param obj an object
+-- @param ... a path, given as a vararg list of keys, a single array of keys, or a dot-separated string
+-- @return `true` when the full path exists, `false` otherwise
+-- @see has
+-- @see getPath
+-- @see setPath
+function M.hasPath(obj, ...)
+  local keys = makePath(...)
+  local node = obj
+  for i = 1, #keys do
+    if type(node) ~= 'table' then return false end
+    if node[keys[i]] == nil then return false end
+    node = node[keys[i]]
+  end
+  return true
+end
+
+--- Sets a value at a given path in a nested object and returns the result. The very last
+-- argument is the value to set; the preceding arguments describe the path, using the same
+-- notations as @{getPath} (a vararg list of keys, a single array of keys, or a dot-separated
+-- string). This function does not mutate the passed-in object: it operates on a deep @{clone}
+-- and returns it, so the original is never altered. Missing intermediate tables are created
+-- along the path. If an intermediate key holds a non-table value, it is overwritten with a
+-- fresh table in the returned copy (again, leaving the original untouched).
+-- @name setPath
+-- @param obj an object
+-- @param ... a path followed by the value to set. The path uses the @{getPath} notations; the value is always the last argument.
+-- @return a deep copy of `obj` with the value set at the given path
+-- @see getPath
+-- @see hasPath
+-- @see clone
+function M.setPath(obj, ...)
+  local args = {...}
+  local value = t_remove(args)
+  local keys = makePath(unpack(args))
+  local copy = (type(obj) == 'table') and M.clone(obj) or {}
+  if #keys == 0 then return copy end
+  local node = copy
+  for i = 1, #keys - 1 do
+    local k = keys[i]
+    if type(node[k]) ~= 'table' then node[k] = {} end
+    node = node[k]
+  end
+  node[keys[#keys]] = value
+  return copy
 end
 
 --- Spreads object under property path onto provided object. 

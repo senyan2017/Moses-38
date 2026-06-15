@@ -43,6 +43,18 @@ local fibsum = M(M.range(25)):map(fib):sum():value()
 print(fibsum) -- 196417
 ````
 
+How about reading and writing deeply nested data (config, API responses) without hand-rolled nil-checks ?
+
+```lua
+local resp = {user = {profile = {name = 'Ada'}}}
+
+M.getPath(resp, 'user.profile.name')   -- => 'Ada'  (dot, array or vararg paths)
+M.hasPath(resp, 'user.profile.email')  -- => false  (safe, never errors)
+
+-- setPath creates the missing levels and returns a copy (the original is untouched)
+local cfg = M.setPath({}, 'db.pool.size', 10) -- => {db = {pool = {size = 10}}}
+````
+
 Feel free to download and try it on your own!
 
 ## Download

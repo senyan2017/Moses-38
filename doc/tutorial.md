@@ -2297,6 +2297,51 @@ M.path(entity,'engine','right','damage') -- => 10
 M.path(entity,'boost') -- => false
 ````
 
+### getPath (obj, ...)
+
+Returns the value located at a given path in a nested object. The path can be given as a vararg list of keys, as a single array of keys, or as a single dot-separated string. When given as a string, pure-integer segments are read as array indices (so `'list.1.id'` means `obj.list[1].id`). It is a more flexible sibling of `path`: it returns `nil` as soon as a key is missing or whenever an intermediate value is not a table, and never raises an error.
+
+```lua
+local resp = {
+  user = {id = 7, profile = {name = 'Ada', langs = {'lua', 'c'}}},
+  ok = true
+}
+
+M.getPath(resp, 'user', 'profile', 'name')   -- => 'Ada' (vararg keys)
+M.getPath(resp, {'user', 'profile', 'name'}) -- => 'Ada' (array of keys)
+M.getPath(resp, 'user.profile.name')         -- => 'Ada' (dot-separated string)
+M.getPath(resp, 'user.profile.langs.1')      -- => 'lua' (integer segment = array index)
+M.getPath(resp, 'user', 'missing', 'x')      -- => nil   (missing path, no error)
+M.getPath(resp, 'ok', 'deeper')              -- => nil   (stops safely at a non-table)
+````
+
+### hasPath (obj, ...)
+
+Checks whether a given path exists in a nested object. It accepts the same path notations as `getPath` and is the nested counterpart of `has`. It returns `false` as soon as a key along the path is missing or whenever an intermediate value is not a table.
+
+```lua
+local resp = {user = {id = 7, profile = {name = 'Ada'}}, ok = true}
+
+M.hasPath(resp, 'user', 'profile', 'name') -- => true
+M.hasPath(resp, 'user.profile.name')       -- => true
+M.hasPath(resp, 'user.profile.email')      -- => false (missing key)
+M.hasPath(resp, 'ok.deeper')               -- => false (intermediate is not a table)
+````
+
+### setPath (obj, ...)
+
+Sets a value at a given path and returns the result. The last argument is the value; the preceding arguments describe the path (same notations as `getPath`). Missing intermediate tables are created along the way, and a non-table value found mid-path is replaced with a fresh table. This function never mutates its input: it works on a deep `clone` and returns it, so the original object is always left untouched — remember to capture the returned value.
+
+```lua
+local cfg = {name = 'svc'}
+local merged = M.setPath(cfg, 'db.pool.size', 10)
+merged -- => {name = 'svc', db = {pool = {size = 10}}} (intermediate tables created)
+cfg    -- => {name = 'svc'}                            (original left untouched)
+
+M.setPath({}, {'servers', 1, 'host'}, 'db-1') -- => {servers = {{host = 'db-1'}}} (array index)
+M.setPath({timeout = 30}, 'timeout', 60)      -- => {timeout = 60}                (override existing)
+````
+
 ### spreadPath (obj, ...)
 
 Spreads object under property path onto provided object. It is similar to `flattenPath`, but removes object under the property path.

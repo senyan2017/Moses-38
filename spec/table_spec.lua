@@ -751,6 +751,129 @@ describe('Table functions specs', function()
       assert.is_false(M.sameKeys({x = 1, y = 2},{x = 4,y = -1,z = 0}))
     end)
     
-  end) 
-   
+  end)
+
+  describe('getPath', function()
+
+    it('reads a nested value using a vararg list of keys', function()
+      local t = {a = {b = {c = 42}}}
+      assert.equal(M.getPath(t, 'a', 'b', 'c'), 42)
+    end)
+
+    it('reads a nested value using a single array of keys', function()
+      local t = {a = {b = {c = 42}}}
+      assert.equal(M.getPath(t, {'a', 'b', 'c'}), 42)
+    end)
+
+    it('reads a nested value using a dot-separated string', function()
+      assert.equal(M.getPath({a = {b = {c = 42}}}, 'a.b.c'), 42)
+    end)
+
+    it('reads array indices, with the array form and dotted integers', function()
+      local t = {list = {{id = 10}, {id = 20}}}
+      assert.equal(M.getPath(t, {'list', 2, 'id'}), 20)
+      assert.equal(M.getPath(t, 'list.1.id'), 10)
+    end)
+
+    it('returns nil for a missing path', function()
+      assert.is_nil(M.getPath({a = {b = 1}}, 'a', 'x', 'y'))
+      assert.is_nil(M.getPath({a = {b = 1}}, 'a.b.zzz'))
+    end)
+
+    it('returns nil instead of erroring when crossing a non-table value', function()
+      assert.is_nil(M.getPath({flag = true}, 'flag', 'deeper'))
+      assert.is_nil(M.getPath({a = {b = 1}}, 'a.b.c'))
+    end)
+
+    it('returns the object itself for an empty path', function()
+      local t = {a = 1}
+      assert.equal(M.getPath(t), t)
+    end)
+
+  end)
+
+  describe('hasPath', function()
+
+    it('returns true when the whole path exists', function()
+      assert.is_true(M.hasPath({a = {b = {c = 1}}}, 'a', 'b', 'c'))
+      assert.is_true(M.hasPath({a = {b = {c = 1}}}, 'a.b.c'))
+    end)
+
+    it('returns false when a key along the path is missing', function()
+      assert.is_false(M.hasPath({a = {b = {}}}, 'a', 'b', 'c'))
+    end)
+
+    it('returns false when an intermediate value is not a table', function()
+      assert.is_false(M.hasPath({flag = true}, 'flag', 'x'))
+    end)
+
+    it('checks array indices', function()
+      local t = {list = {{id = 1}}}
+      assert.is_true(M.hasPath(t, {'list', 1, 'id'}))
+      assert.is_false(M.hasPath(t, {'list', 2, 'id'}))
+    end)
+
+  end)
+
+  describe('setPath', function()
+
+    it('overrides an existing value without mutating the original', function()
+      local t = {a = {b = {c = 1}}}
+      local r = M.setPath(t, 'a', 'b', 'c', 99)
+      assert.equal(r.a.b.c, 99)
+      assert.equal(t.a.b.c, 1)
+      assert.is_true(r ~= t)
+    end)
+
+    it('creates missing intermediate tables', function()
+      local r = M.setPath({}, 'x', 'y', 'z', 'deep')
+      assert.is_true(M.isEqual(r, {x = {y = {z = 'deep'}}}))
+    end)
+
+    it('accepts dot-separated and array path notations', function()
+      assert.is_true(M.isEqual(M.setPath({}, 'p.q', 1), {p = {q = 1}}))
+      assert.is_true(M.isEqual(M.setPath({}, {'p', 'q'}, 2), {p = {q = 2}}))
+    end)
+
+    it('creates array indices along the path', function()
+      local r = M.setPath({}, {'users', 2, 'name'}, 'Bob')
+      assert.equal(r.users[2].name, 'Bob')
+      local r2 = M.setPath({}, 'servers.1.host', 'h1')
+      assert.equal(r2.servers[1].host, 'h1')
+    end)
+
+    it('overwrites a non-table intermediate in the copy, leaving the source intact', function()
+      local cfg = {db = 'sqlite'}
+      local r = M.setPath(cfg, 'db', 'engine', 'pg')
+      assert.equal(r.db.engine, 'pg')
+      assert.equal(cfg.db, 'sqlite')
+    end)
+
+    it('deep-clones so sibling tables of the original stay isolated', function()
+      local base = {keep = {1, 2, 3}, a = {b = 1}}
+      local r = M.setPath(base, 'a', 'b', 2)
+      r.keep[1] = 999
+      assert.equal(base.keep[1], 1)
+    end)
+
+    it('builds a fresh table when the base is not a table', function()
+      local r = M.setPath(nil, 'a.b', 7)
+      assert.is_true(M.isEqual(r, {a = {b = 7}}))
+    end)
+
+  end)
+
+  describe('nested path tools (chaining)', function()
+
+    it('behave identically wrapped and unwrapped', function()
+      local chained = M.chain({}):setPath('a.b.c', 5):getPath('a.b.c'):value()
+      assert.equal(chained, 5)
+      assert.is_true(M({a = {b = 1}}):hasPath('a.b'):value())
+
+      assert.equal(M.getPath(M.setPath({}, 'a.b.c', 5), 'a.b.c'), 5)
+      assert.is_true(M.hasPath({a = {b = 1}}, 'a.b'))
+    end)
+
+  end)
+
 end)
