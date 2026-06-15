@@ -72,11 +72,15 @@ end
 local function partgen3(t, n, f, pad) -- generates sliding array partitions
   for i = 0, #t, 1 do
     local s = M.slice(t, i+1, i+n)
-    if #s>0 and i+n<=#t then 
+    if #s>0 and i+n<=#t then
 			while (#s < n and pad) do s[#s+1] = pad end
 			f(s)
 		end
   end
+end
+
+local function empty_iter() -- returns an iterator that yields nothing
+  return wrap(function() end)
 end
 
 local function permgen(t, n, f) -- taken from PiL: http://www.lua.org/pil/9.3.html
@@ -1626,9 +1630,10 @@ end
 -- @see overlapping
 -- @see aperture
 function M.partition(array, n, pad)
-	if n<=0 then return end
+  n = n or 1
+  if type(n) ~= 'number' or n < 1 then return empty_iter() end
   return wrap(function()
-    partgen(array, n or 1, yield, pad)
+    partgen(array, n, yield, pad)
   end)
 end
 
@@ -1643,9 +1648,10 @@ end
 -- @see partition
 -- @see aperture
 function M.overlapping(array, n, pad)
-	if n<=1 then return end
+  n = n or 2
+  if type(n) ~= 'number' or n < 2 then return empty_iter() end
   return wrap(function()
-    partgen2(array, n or 2, yield, pad)
+    partgen2(array, n, yield, pad)
   end)
 end
 
@@ -1659,9 +1665,10 @@ end
 -- @see overlapping
 -- @see pairwise
 function M.aperture(array, n)
-	if n<=1 then return end
+  n = n or 2
+  if type(n) ~= 'number' or n < 2 then return empty_iter() end
   return wrap(function()
-    partgen3(array, n or 2, yield)
+    partgen3(array, n, yield)
   end)
 end
 

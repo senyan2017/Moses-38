@@ -696,8 +696,8 @@ describe('Array functions specs', function()
     
   end)  
   
-  describe('partition',function()  
-  
+  describe('partition',function()
+
     it('iterates on partitions of a given array', function()
       local array = M.range(1,10)
       local split5 = {M.range(1,5), M.range(6,10)}
@@ -711,9 +711,9 @@ describe('Array functions specs', function()
       for p in M.partition(array,3) do
         i = i + 1
         assert.is_true(M.isEqual(p, split3[i]))
-      end      
-    end)   
-    
+      end
+    end)
+
     it('if a 3rd argument pad is supplied, will adjust the last partition', function()
       local array = M.range(1,10)
       local split4 = {{1,2,3,4},{5,6,7,8},{9,10,0,0}}
@@ -721,13 +721,67 @@ describe('Array functions specs', function()
       for p in M.partition(array,4,0) do
         i = i + 1
         assert.is_true(M.isEqual(p, split4[i]))
-      end     
+      end
     end)
-		
+
+    it('defaults n to 1 when not provided', function()
+      local array = {1,2,3}
+      local result = {}
+      for p in M.partition(array) do
+        result[#result+1] = p
+      end
+      assert.is_equal(3, #result)
+      assert.is_true(M.isEqual(result[1], {1}))
+      assert.is_true(M.isEqual(result[2], {2}))
+      assert.is_true(M.isEqual(result[3], {3}))
+    end)
+
+    it('returns an empty iterator when n is 0', function()
+      local result = {}
+      for p in M.partition({1,2,3}, 0) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator when n is negative', function()
+      local result = {}
+      for p in M.partition({1,2,3}, -1) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator for an empty array', function()
+      local result = {}
+      for p in M.partition({}, 3) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('handles a single-element array', function()
+      local result = {}
+      for p in M.partition({42}, 3) do
+        result[#result+1] = p
+      end
+      assert.is_equal(1, #result)
+      assert.is_true(M.isEqual(result[1], {42}))
+    end)
+
+    it('pads a single-element array partition', function()
+      local result = {}
+      for p in M.partition({42}, 3, 0) do
+        result[#result+1] = p
+      end
+      assert.is_equal(1, #result)
+      assert.is_true(M.isEqual(result[1], {42, 0, 0}))
+    end)
+
   end)
 	
-  describe('overlapping',function()  
-  
+  describe('overlapping',function()
+
     it('returns overlapping subsequences', function()
       local array = M.range(1,10)
 			local sliding2 = {{1,2},{2,3},{3,4},{4,5},{5,6},{6,7},{7,8},{8,9},{9,10}}
@@ -747,9 +801,9 @@ describe('Array functions specs', function()
       for p in M.overlapping(array,5) do
         i = i + 1
         assert.is_true(M.isEqual(p, sliding5[i]))
-      end  			
+      end
     end)
-		
+
     it('if a 3rd argument pad is supplied, will adjust the last subsequence', function()
       local array = M.range(1,10)
 			local sliding3 = {{1,2,3},{3,4,5},{5,6,7},{7,8,9},{9,10,0}}
@@ -763,32 +817,84 @@ describe('Array functions specs', function()
       for p in M.overlapping(array,5,0) do
         i = i + 1
         assert.is_true(M.isEqual(p, sliding5[i]))
-      end  			
-    end)   		
-    
+      end
+    end)
+
+    it('defaults n to 2 when not provided', function()
+      local array = {1,2,3,4}
+      local result = {}
+      for p in M.overlapping(array) do
+        result[#result+1] = p
+      end
+      assert.is_equal(3, #result)
+      assert.is_true(M.isEqual(result[1], {1,2}))
+      assert.is_true(M.isEqual(result[2], {2,3}))
+      assert.is_true(M.isEqual(result[3], {3,4}))
+    end)
+
+    it('returns an empty iterator when n is 0', function()
+      local result = {}
+      for p in M.overlapping({1,2,3}, 0) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator when n is 1', function()
+      local result = {}
+      for p in M.overlapping({1,2,3}, 1) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator when n is negative', function()
+      local result = {}
+      for p in M.overlapping({1,2,3}, -1) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator for an empty array', function()
+      local result = {}
+      for p in M.overlapping({}, 2) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator for a single-element array', function()
+      local result = {}
+      for p in M.overlapping({42}, 2) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
   end)
 
   describe('aperture', function()
-  
+
     it('returns sliding partitions of a given array', function()
       local array = M.range(1,5)
       local slides2 = {{1,2},{2,3},{3,4},{4,5}}
       local slides3 = {{1,2,3},{2,3,4},{3,4,5}}
       local slides4 = {{1,2,3,4},{2,3,4,5}}
       local slides5 = {{1,2,3,4,5}}
-      
+
       local i = 0
       for p in M.aperture(array, 2) do
         i = i + 1
         assert.is_true(M.isEqual(p, slides2[i]))
       end
-      
+
       i = 0
       for p in M.aperture(array, 3) do
         i = i + 1
         assert.is_true(M.isEqual(p, slides3[i]))
       end
-      
+
       i = 0
       for p in M.aperture(array, 4) do
         i = i + 1
@@ -799,24 +905,109 @@ describe('Array functions specs', function()
       for p in M.aperture(array, 5) do
         i = i + 1
         assert.is_true(M.isEqual(p, slides5[i]))
-      end       
+      end
     end)
-    
+
+    it('defaults n to 2 when not provided', function()
+      local array = {1,2,3,4}
+      local result = {}
+      for p in M.aperture(array) do
+        result[#result+1] = p
+      end
+      assert.is_equal(3, #result)
+      assert.is_true(M.isEqual(result[1], {1,2}))
+      assert.is_true(M.isEqual(result[2], {2,3}))
+      assert.is_true(M.isEqual(result[3], {3,4}))
+    end)
+
+    it('returns an empty iterator when n is 0', function()
+      local result = {}
+      for p in M.aperture({1,2,3}, 0) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator when n is 1', function()
+      local result = {}
+      for p in M.aperture({1,2,3}, 1) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator when n is negative', function()
+      local result = {}
+      for p in M.aperture({1,2,3}, -1) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator for an empty array', function()
+      local result = {}
+      for p in M.aperture({}, 2) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator for a single-element array', function()
+      local result = {}
+      for p in M.aperture({42}, 2) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator when n is greater than array length', function()
+      local result = {}
+      for p in M.aperture({1,2}, 5) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
   end)
   
   describe('pairwise', function()
-  
+
     it('returns sliding partitions of a given array', function()
       local array = M.range(1,5)
       local pw = {{1,2},{2,3},{3,4},{4,5}}
-      
+
       local i = 0
       for p in M.pairwise(array) do
         i = i + 1
         assert.is_true(M.isEqual(p, pw[i]))
       end
     end)
-    
+
+    it('handles a two-element array', function()
+      local result = {}
+      for p in M.pairwise({1,2}) do
+        result[#result+1] = p
+      end
+      assert.is_equal(1, #result)
+      assert.is_true(M.isEqual(result[1], {1,2}))
+    end)
+
+    it('returns an empty iterator for a single-element array', function()
+      local result = {}
+      for p in M.pairwise({42}) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
+    it('returns an empty iterator for an empty array', function()
+      local result = {}
+      for p in M.pairwise({}) do
+        result[#result+1] = p
+      end
+      assert.is_equal(0, #result)
+    end)
+
   end)  
  
   describe('permutation',function()  
